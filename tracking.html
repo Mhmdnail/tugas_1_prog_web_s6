@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SITTA UT — Tracking Pengiriman</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .track-search-card {
+      background: linear-gradient(135deg, var(--gray-900) 0%, #1e293b 100%);
+      border-radius: var(--radius-xl); padding: 32px 36px; margin-bottom: 28px;
+      position: relative; overflow: hidden;
+    }
+    .track-search-card::before {
+      content: '🚚'; position: absolute; right: 30px; bottom: 10px;
+      font-size: 90px; opacity: .06; line-height: 1;
+    }
+    .track-search-card h2 { color: white; margin-bottom: 6px; font-size: 20px; }
+    .track-search-card p  { color: var(--gray-400); font-size: 14px; margin-bottom: 20px; }
+    .track-input-row { display: flex; gap: 12px; max-width: 540px; }
+    .track-input-row input { flex: 1; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); color: white; }
+    .track-input-row input::placeholder { color: var(--gray-500); }
+    .track-input-row input:focus { border-color: var(--primary); background: rgba(255,255,255,.12); }
+    .quick-do { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .do-chip { padding: 4px 12px; background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); border-radius: 99px; font-size: 12px; cursor: pointer; border: 1px solid rgba(255,255,255,.1); transition: all .15s; }
+    .do-chip:hover { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .result-section { animation: fadeInUp .4s ease; }
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+
+    .track-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 24px;
+    }
+    .track-nama { font-size: 22px; font-weight: 700; color: var(--gray-900); }
+    .track-do   { font-size: 14px; color: var(--gray-400); margin-top: 2px; }
+
+    .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 12px; }
+    .detail-item { background: var(--gray-50); border-radius: var(--radius); padding: 14px 16px; }
+    .detail-item .d-label { font-size: 11px; color: var(--gray-400); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 5px; }
+    .detail-item .d-value { font-size: 15px; font-weight: 700; color: var(--gray-900); }
+
+    .stepper-wrap { overflow-x: auto; padding: 4px 0 12px; }
+    .stepper { display: flex; align-items: center; min-width: 480px; }
+    .step-node { display: flex; flex-direction: column; align-items: center; flex: 1; position: relative; }
+    .step-line {
+      position: absolute; top: 16px; left: 50%; right: -50%;
+      height: 3px; background: var(--gray-200); z-index: 0;
+      transition: background .4s;
+    }
+    .step-node:last-child .step-line { display: none; }
+    .step-node.done  .step-line { background: var(--success); }
+    .step-node.active .step-line { background: linear-gradient(90deg, var(--primary) 30%, var(--gray-200) 70%); }
+    .step-circle {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 3px solid var(--gray-300); background: var(--white);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; z-index: 1; position: relative; transition: all .3s;
+    }
+    .step-node.done   .step-circle { background: var(--success); border-color: var(--success); color: white; }
+    .step-node.active .step-circle { background: var(--primary); border-color: var(--primary); color: white; box-shadow: 0 0 0 5px rgba(26,86,219,.15); }
+    .step-label { font-size: 11px; font-weight: 600; color: var(--gray-400); margin-top: 8px; text-align: center; max-width: 80px; line-height: 1.3; }
+    .step-node.done .step-label, .step-node.active .step-label { color: var(--primary); }
+
+    @media (max-width: 600px) {
+      .track-search-card { padding: 24px 20px; }
+      .track-input-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-icon">📚</div>
+      <div class="brand-text"><strong>SITTA UT</strong><span>Universitas Terbuka</span></div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Menu Utama</div>
+      <a class="nav-item" href="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a class="nav-item" href="stok.html"><span class="nav-icon">📦</span><span>Informasi Bahan Ajar</span></a>
+      <a class="nav-item active" href="tracking.html"><span class="nav-icon">🚚</span><span>Tracking Pengiriman</span></a>
+      <div class="nav-dropdown" id="dropdown-laporan">
+        <div class="nav-item" style="cursor:pointer">
+          <span class="nav-icon">📊</span><span style="flex:1">Laporan</span><span class="chevron">▾</span>
+        </div>
+        <div class="nav-sub">
+          <a class="nav-item" href="#">Monitoring Progress DO</a>
+          <a class="nav-item" href="#">Rekap Bahan Ajar</a>
+        </div>
+      </div>
+      <a class="nav-item" href="#"><span class="nav-icon">🕐</span><span>Histori Transaksi</span></a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info" onclick="confirmLogout()">
+        <div class="user-avatar" id="sidebar-avatar">A</div>
+        <div class="user-text">
+          <strong id="sidebar-user-name">Loading...</strong>
+          <span id="sidebar-user-role">—</span>
+        </div>
+        <span style="margin-left:auto;font-size:14px;color:var(--gray-500)">🚪</span>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="hamburger" id="hamburger">☰</button>
+        <span class="page-title">Tracking Pengiriman</span>
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-greeting" id="topbar-greeting"></span>
+        <button class="icon-btn">🔔</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+
+      <!-- Search Card -->
+      <div class="track-search-card">
+        <h2>Lacak Delivery Order</h2>
+        <p>Masukkan nomor DO untuk melihat status pengiriman bahan ajar secara real-time.</p>
+        <div class="track-input-row">
+          <input type="text" class="form-control" id="input-do" placeholder="Nomor DO (cth: 2023001234)" maxlength="20" />
+          <button class="btn btn-accent" onclick="cariTracking()" id="btn-cari" style="white-space:nowrap">
+            🔍 Cari
+          </button>
+        </div>
+        <div class="quick-do">
+          <span style="font-size:12px;color:var(--gray-500);align-self:center">Coba contoh:</span>
+          <span class="do-chip" onclick="quickTrack('2023001234')">2023001234</span>
+          <span class="do-chip" onclick="quickTrack('2023005678')">2023005678</span>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="result-section"></div>
+
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/script.js"></script>
+<script>
+if (!requireAuth()) window.location.href = 'index.html';
+function confirmLogout() { if (confirm('Keluar?')) logout(); }
+
+// Press Enter
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('input-do').addEventListener('keydown', e => {
+    if (e.key === 'Enter') cariTracking();
+  });
+});
+
+function quickTrack(no) {
+  document.getElementById('input-do').value = no;
+  cariTracking();
+}
+
+function cariTracking() {
+  const no  = document.getElementById('input-do').value.trim();
+  const btn = document.getElementById('btn-cari');
+  const res = document.getElementById('result-section');
+
+  if (!no) { showToast('Masukkan nomor DO terlebih dahulu.', 'warning'); return; }
+
+  btn.disabled = true; btn.textContent = '⏳ Mencari...';
+  res.innerHTML = '';
+
+  setTimeout(() => {
+    btn.disabled = false; btn.textContent = '🔍 Cari';
+    const data = dataTracking[no];
+
+    if (!data) {
+      res.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">📭</div>
+          <h3>DO Tidak Ditemukan</h3>
+          <p>Nomor DO <strong>${no}</strong> tidak ada dalam sistem. Pastikan nomor yang dimasukkan benar.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const steps = getSteps(data.status);
+    const perjalanan = [...data.perjalanan].reverse(); // newest first
+
+    res.innerHTML = `
+      <div class="result-section">
+
+        <!-- Header -->
+        <div class="track-header">
+          <div>
+            <div class="track-nama">${data.nama}</div>
+            <div class="track-do">DO #${data.nomorDO} · ${data.ekspedisi}</div>
+          </div>
+          ${statusBadge(data.status)}
+        </div>
+
+        <!-- Stepper -->
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-body">
+            <h3 style="font-size:15px;margin-bottom:16px">Status Pengiriman</h3>
+            <div class="stepper-wrap">
+              <div class="stepper" id="stepper"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detail Grid -->
+        <div class="detail-grid" style="margin-bottom:20px">
+          <div class="detail-item"><div class="d-label">Ekspedisi</div><div class="d-value">${data.ekspedisi}</div></div>
+          <div class="detail-item"><div class="d-label">Tgl Kirim</div><div class="d-value">${formatDate(data.tanggalKirim)}</div></div>
+          <div class="detail-item"><div class="d-label">Kode Paket</div><div class="d-value">${data.paket}</div></div>
+          <div class="detail-item"><div class="d-label">Total Pembayaran</div><div class="d-value">${data.total}</div></div>
+        </div>
+
+        <!-- Timeline -->
+        <div class="card">
+          <div class="card-body">
+            <h3 style="font-size:15px;margin-bottom:20px">📍 Perjalanan Paket</h3>
+            <div class="timeline" id="timeline"></div>
+          </div>
+        </div>
+
+      </div>
+    `;
+
+    // Render stepper
+    const stepperEl = document.getElementById('stepper');
+    steps.forEach((s, i) => {
+      const node = document.createElement('div');
+      node.className = `step-node ${s.state}`;
+      node.innerHTML = `
+        <div class="step-line"></div>
+        <div class="step-circle">${s.state === 'done' ? '✓' : s.state === 'active' ? s.num : s.num}</div>
+        <div class="step-label">${s.label}</div>
+      `;
+      stepperEl.appendChild(node);
+    });
+
+    // Render timeline
+    const timelineEl = document.getElementById('timeline');
+    perjalanan.forEach((p, i) => {
+      const isLast = i === 0;
+      const item = document.createElement('div');
+      item.className = `timeline-item ${isLast ? 'active' : 'done'}`;
+      item.innerHTML = `
+        <div class="timeline-dot"></div>
+        <div class="timeline-time">🕐 ${p.waktu}</div>
+        <div class="timeline-text">${p.keterangan}</div>
+      `;
+      timelineEl.appendChild(item);
+    });
+
+    showToast('Data DO ditemukan!', 'success');
+  }, 700);
+}
+
+function getSteps(status) {
+  const all = [
+    { label: 'Diterima', num: '1' },
+    { label: 'Diproses', num: '2' },
+    { label: 'Dalam Perjalanan', num: '3' },
+    { label: 'Tiba di Hub', num: '4' },
+    { label: 'Terkirim', num: '5' },
+  ];
+  const statusMap = {
+    'Diterima': 0, 'Diproses': 1, 'Dalam Perjalanan': 2, 'Tiba di Hub': 3, 'Terkirim': 4, 'Dikirim': 4
+  };
+  const activeIdx = statusMap[status] ?? 2;
+  return all.map((s, i) => ({
+    ...s,
+    state: i < activeIdx ? 'done' : i === activeIdx ? 'active' : 'pending'
+  }));
+}
+
+function statusBadge(status) {
+  const map = {
+    'Terkirim':         'badge-green',
+    'Dikirim':          'badge-green',
+    'Dalam Perjalanan': 'badge-blue',
+    'Diproses':         'badge-yellow',
+    'Diterima':         'badge-gray',
+  };
+  const cls = map[status] || 'badge-gray';
+  const icon = status === 'Terkirim' || status === 'Dikirim' ? '✅' : status === 'Dalam Perjalanan' ? '🚚' : '📦';
+  return `<span class="badge ${cls}" style="font-size:14px;padding:6px 14px">${icon} ${status}</span>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SITTA UT — Informasi Bahan Ajar</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+    .toolbar .search-bar { flex: 1; min-width: 200px; }
+    .view-toggle { display: flex; gap: 4px; background: var(--gray-100); padding: 4px; border-radius: var(--radius-sm); }
+    .view-btn { padding: 6px 12px; border-radius: 6px; border: none; background: none; cursor: pointer; font-size: 16px; color: var(--gray-500); transition: all .15s; }
+    .view-btn.active { background: var(--white); box-shadow: var(--shadow-sm); color: var(--primary); }
+
+    /* Table View */
+    #view-table { display: block; }
+    #view-grid  { display: none; }
+
+    /* Modal form */
+    .modal-body .form-group + .form-group { margin-top: 14px; }
+
+    /* Stok indicator */
+    .stok-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; }
+    .stok-badge.high   { color: var(--success); }
+    .stok-badge.medium { color: var(--warning); }
+    .stok-badge.low    { color: var(--danger); }
+
+    .summary-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .sum-chip {
+      background: var(--white); border: 1px solid var(--gray-200);
+      border-radius: var(--radius); padding: 10px 18px;
+      font-size: 13px; color: var(--gray-600); display: flex; align-items: center; gap: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+    .sum-chip strong { color: var(--gray-900); font-weight: 700; }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<!-- ── MODAL: Tambah Stok ─────────────────── -->
+<div class="modal-overlay" id="modal-tambah">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <h3>➕ Tambah Bahan Ajar</h3>
+      <button class="modal-close" onclick="closeModal('modal-tambah')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Kode Lokasi</label>
+        <input type="text" class="form-control" id="f-kode-lokasi" placeholder="cth: 0JKT01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kode Barang</label>
+        <input type="text" class="form-control" id="f-kode-barang" placeholder="cth: EKMA4216" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nama Barang</label>
+        <input type="text" class="form-control" id="f-nama-barang" placeholder="Nama lengkap bahan ajar" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Jenis</label>
+          <select class="form-control" id="f-jenis">
+            <option>BMP</option>
+            <option>Suplemen</option>
+            <option>Kaset</option>
+            <option>CD</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Edisi</label>
+          <input type="number" class="form-control" id="f-edisi" placeholder="1" min="1" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stok Awal</label>
+        <input type="number" class="form-control" id="f-stok" placeholder="0" min="0" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">URL Cover (opsional)</label>
+        <input type="text" class="form-control" id="f-cover" placeholder="img/nama_cover.jpg" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-tambah')">Batal</button>
+      <button class="btn btn-primary" onclick="tambahBahanAjar()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: Detail Buku ─────────────────── -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-head">
+      <h3>📖 Detail Bahan Ajar</h3>
+      <button class="modal-close" onclick="closeModal('modal-detail')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-detail-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-detail')">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="logo-icon">📚</div>
+      <div class="brand-text"><strong>SITTA UT</strong><span>Universitas Terbuka</span></div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Menu Utama</div>
+      <a class="nav-item" href="dashboard.html" data-page="dashboard.html"><span class="nav-icon">🏠</span><span>Dashboard</span></a>
+      <a class="nav-item active" href="stok.html" data-page="stok.html"><span class="nav-icon">📦</span><span>Informasi Bahan Ajar</span></a>
+      <a class="nav-item" href="tracking.html" data-page="tracking.html"><span class="nav-icon">🚚</span><span>Tracking Pengiriman</span></a>
+      <div class="nav-dropdown" id="dropdown-laporan">
+        <div class="nav-item" style="cursor:pointer">
+          <span class="nav-icon">📊</span><span style="flex:1">Laporan</span><span class="chevron">▾</span>
+        </div>
+        <div class="nav-sub">
+          <a class="nav-item" href="#">Monitoring Progress DO</a>
+          <a class="nav-item" href="#">Rekap Bahan Ajar</a>
+        </div>
+      </div>
+      <a class="nav-item" href="#"><span class="nav-icon">🕐</span><span>Histori Transaksi</span></a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info" onclick="confirmLogout()">
+        <div class="user-avatar" id="sidebar-avatar">A</div>
+        <div class="user-text">
+          <strong id="sidebar-user-name">Loading...</strong>
+          <span id="sidebar-user-role">—</span>
+        </div>
+        <span style="margin-left:auto;font-size:14px;color:var(--gray-500)">🚪</span>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="hamburger" id="hamburger">☰</button>
+        <span class="page-title">Informasi Bahan Ajar</span>
+      </div>
+      <div class="topbar-right">
+        <span class="topbar-greeting" id="topbar-greeting"></span>
+        <button class="icon-btn">🔔</button>
+      </div>
+    </header>
+
+    <div class="page-content">
+      <div class="section-header">
+        <div><h2>Daftar Bahan Ajar</h2><p>Stok BMP Universitas Terbuka</p></div>
+        <button class="btn btn-primary" onclick="openModal('modal-tambah')">
+          <span>➕</span> Tambah Bahan Ajar
+        </button>
+      </div>
+
+      <!-- Summary -->
+      <div class="summary-row" id="summary-row"></div>
+
+      <!-- Toolbar -->
+      <div class="toolbar">
+        <div class="search-bar" style="position:relative">
+          <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--gray-400)">🔍</span>
+          <input type="text" class="form-control" id="search-input" placeholder="Cari nama atau kode barang..." style="padding-left:40px" oninput="filterData()" />
+        </div>
+        <select class="form-control" id="filter-jenis" style="width:auto" onchange="filterData()">
+          <option value="">Semua Jenis</option>
+          <option>BMP</option><option>Suplemen</option><option>Kaset</option><option>CD</option>
+        </select>
+        <div class="view-toggle">
+          <button class="view-btn active" id="btn-table" onclick="setView('table')" title="Tampilan Tabel">☰</button>
+          <button class="view-btn" id="btn-grid" onclick="setView('grid')" title="Tampilan Grid">⊞</button>
+        </div>
+      </div>
+
+      <!-- TABLE VIEW -->
+      <div id="view-table">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Cover</th>
+                <th>Kode Barang</th>
+                <th>Nama Barang</th>
+                <th>Kode Lokasi</th>
+                <th>Jenis</th>
+                <th>Edisi</th>
+                <th>Stok</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- GRID VIEW -->
+      <div id="view-grid">
+        <div class="books-grid" id="grid-body"></div>
+      </div>
+
+      <div id="empty-state" class="empty-state hidden">
+        <div class="icon">📭</div>
+        <h3>Data Tidak Ditemukan</h3>
+        <p>Coba ubah kata kunci pencarian atau filter.</p>
+      </div>
+
+      <div style="margin-top:16px;font-size:13px;color:var(--gray-400)" id="count-info"></div>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/script.js"></script>
+<script>
+if (!requireAuth()) window.location.href = 'index.html';
+
+let currentView = 'table';
+let filteredData = [...dataBahanAjar];
+
+function confirmLogout() { if (confirm('Keluar dari SITTA UT?')) logout(); }
+
+// Summary chips
+function buildSummary() {
+  const total = dataBahanAjar.length;
+  const stok  = dataBahanAjar.reduce((a,b)=>a+b.stok,0);
+  const low   = dataBahanAjar.filter(b=>b.stok<200).length;
+  document.getElementById('summary-row').innerHTML = `
+    <div class="sum-chip">📚 Total Jenis: <strong>${total}</strong></div>
+    <div class="sum-chip">📦 Total Stok: <strong>${stok.toLocaleString('id-ID')}</strong></div>
+    <div class="sum-chip">⚠️ Stok Rendah (&lt;200): <strong>${low}</strong></div>
+  `;
+}
+
+// Stok badge
+function stokBadge(stok) {
+  if (stok >= 300) return `<span class="stok-badge high">● ${stok.toLocaleString('id-ID')}</span>`;
+  if (stok >= 200) return `<span class="stok-badge medium">● ${stok.toLocaleString('id-ID')}</span>`;
+  return `<span class="stok-badge low">● ${stok.toLocaleString('id-ID')}</span>`;
+}
+
+// Render table
+function renderTable() {
+  const tbody = document.getElementById('table-body');
+  if (!filteredData.length) { tbody.innerHTML = ''; return; }
+  tbody.innerHTML = filteredData.map((b,i) => `
+    <tr>
+      <td style="color:var(--gray-400);font-size:13px">${i+1}</td>
+      <td>
+        <img src="${b.cover}" alt="${b.namaBarang}"
+          style="width:36px;height:48px;object-fit:cover;border-radius:6px;box-shadow:var(--shadow-sm)"
+          onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2236%22 height=%2248%22><rect width=%2236%22 height=%2248%22 fill=%22%23e2e8f0%22/><text x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%2394a3b8%22 font-size=%2212%22>📚</text></svg>'" />
+      </td>
+      <td><span class="badge badge-blue">${b.kodeBarang}</span></td>
+      <td style="font-weight:600;max-width:200px">${b.namaBarang}</td>
+      <td><code style="font-size:12px;background:var(--gray-100);padding:2px 6px;border-radius:4px">${b.kodeLokasi}</code></td>
+      <td><span class="badge badge-gray">${b.jenisBarang}</span></td>
+      <td style="text-align:center">${b.edisi}</td>
+      <td>${stokBadge(b.stok)}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick='showDetail(${JSON.stringify(b).replace(/'/g,"\\'")})'
+          style="font-size:12px">👁️ Detail</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// Render grid
+function renderGrid() {
+  const grid = document.getElementById('grid-body');
+  if (!filteredData.length) { grid.innerHTML = ''; return; }
+  grid.innerHTML = filteredData.map(b => `
+    <div class="book-card" onclick='showDetail(${JSON.stringify(b).replace(/'/g,"\\'")})'  >
+      <div class="book-cover">
+        <img src="${b.cover}" alt="${b.namaBarang}"
+          onerror="this.style.display='none'" />
+      </div>
+      <div class="book-info">
+        <div class="book-code">${b.kodeBarang}</div>
+        <div class="book-title">${b.namaBarang}</div>
+        <div class="book-meta">
+          <div class="book-stok">Stok: <strong>${b.stok.toLocaleString('id-ID')}</strong></div>
+          <span class="badge badge-blue" style="font-size:10px">Ed.${b.edisi}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderAll() {
+  const empty = document.getElementById('empty-state');
+  const info  = document.getElementById('count-info');
+  if (!filteredData.length) {
+    empty.classList.remove('hidden');
+    info.textContent = '';
+  } else {
+    empty.classList.add('hidden');
+    info.textContent = `Menampilkan ${filteredData.length} dari ${dataBahanAjar.length} data`;
+  }
+  renderTable();
+  renderGrid();
+}
+
+function filterData() {
+  const q   = document.getElementById('search-input').value.toLowerCase();
+  const jen = document.getElementById('filter-jenis').value;
+  filteredData = dataBahanAjar.filter(b => {
+    const matchQ   = !q || b.namaBarang.toLowerCase().includes(q) || b.kodeBarang.toLowerCase().includes(q);
+    const matchJen = !jen || b.jenisBarang === jen;
+    return matchQ && matchJen;
+  });
+  renderAll();
+}
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('view-table').style.display = v==='table' ? 'block' : 'none';
+  document.getElementById('view-grid').style.display  = v==='grid'  ? 'block' : 'none';
+  document.getElementById('btn-table').classList.toggle('active', v==='table');
+  document.getElementById('btn-grid').classList.toggle('active', v==='grid');
+}
+
+function showDetail(b) {
+  document.getElementById('modal-detail-body').innerHTML = `
+    <div style="display:flex;gap:20px;align-items:flex-start">
+      <img src="${b.cover}" alt="${b.namaBarang}"
+        style="width:100px;height:133px;object-fit:cover;border-radius:10px;box-shadow:var(--shadow-lg);flex-shrink:0"
+        onerror="this.style.display='none'" />
+      <div style="flex:1">
+        <div class="badge badge-blue" style="margin-bottom:10px">${b.kodeBarang}</div>
+        <h3 style="font-size:17px;margin-bottom:16px">${b.namaBarang}</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${[['Kode Lokasi', b.kodeLokasi],['Jenis Barang', b.jenisBarang],['Edisi', b.edisi],['Stok', b.stok.toLocaleString('id-ID') + ' unit']].map(([l,v])=>`
+            <div style="display:flex;justify-content:space-between;font-size:14px;padding-bottom:8px;border-bottom:1px solid var(--gray-100)">
+              <span style="color:var(--gray-500)">${l}</span>
+              <strong>${v}</strong>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+  openModal('modal-detail');
+}
+
+function tambahBahanAjar() {
+  const kodeLokasi = document.getElementById('f-kode-lokasi').value.trim();
+  const kodeBarang = document.getElementById('f-kode-barang').value.trim();
+  const namaBarang = document.getElementById('f-nama-barang').value.trim();
+  const jenisBarang= document.getElementById('f-jenis').value;
+  const edisi      = document.getElementById('f-edisi').value.trim();
+  const stok       = parseInt(document.getElementById('f-stok').value) || 0;
+  const cover      = document.getElementById('f-cover').value.trim() || 'img/default.jpg';
+
+  if (!kodeLokasi || !kodeBarang || !namaBarang || !edisi) {
+    showToast('Isi semua field yang diperlukan.', 'warning'); return;
+  }
+  if (dataBahanAjar.find(b => b.kodeBarang === kodeBarang)) {
+    showToast('Kode barang sudah ada.', 'error'); return;
+  }
+
+  const newItem = { kodeLokasi, kodeBarang, namaBarang, jenisBarang, edisi, stok, cover };
+  dataBahanAjar.push(newItem);
+  filteredData = [...dataBahanAjar];
+
+  // Reset form
+  ['f-kode-lokasi','f-kode-barang','f-nama-barang','f-edisi','f-stok','f-cover'].forEach(id => document.getElementById(id).value = '');
+  closeModal('modal-tambah');
+  buildSummary();
+  renderAll();
+  showToast(`Bahan ajar "${namaBarang}" berhasil ditambahkan!`, 'success');
+}
+
+// Init
+buildSummary();
+renderAll();
+</script>
+</body>
+</html>
